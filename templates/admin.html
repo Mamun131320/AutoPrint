@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Auto Print — Admin Panel</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+</head>
+<body>
+  <header class="admin-header">
+    <div class="header-left">
+      <div class="brand-badge" id="brand-badge">
+        {% if shop_logo_url %}
+        <img src="{{ shop_logo_url }}" alt="{{ shop_name }} logo">
+        {% else %}
+        CC
+        {% endif %}
+      </div>
+      <div>
+        <h1 id="shop-title">Auto Print — Admin Counter</h1>
+        <p class="header-sub">
+          <span class="live-dot" id="live-dot"></span>
+          <span id="live-status-text">Live Queue Sync</span>
+          <span id="win32-warning" class="warn-pill" hidden>Windows pywin32 Not Detected</span>
+        </p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn btn-outline" id="btn-cooldowns-modal">
+        Cooldowns (<span id="cooldown-count">0</span>)
+      </button>
+      <button type="button" class="btn btn-outline" id="btn-reports-modal">
+        Daily Excel Logs
+      </button>
+      <button type="button" class="btn btn-outline" id="btn-settings-modal">
+        Settings &amp; Rates
+      </button>
+    </div>
+  </header>
+
+  <main class="dashboard-wrap">
+    <!-- Top 3 Summary Cards -->
+    <section class="top-grid">
+      <!-- QR & Local Wi-Fi Card -->
+      <div class="panel-card qr-card">
+        <div class="panel-head">
+          <h2>Customer Wi-Fi Connect</h2>
+          <button type="button" class="btn btn-xs btn-secondary" id="btn-print-qr">Print QR Poster</button>
+        </div>
+        <div class="qr-body">
+          <img id="qr-img" src="/api/admin/qr.png" alt="Wi-Fi QR Code" class="qr-thumb">
+          <div class="qr-meta">
+            <div class="url-box" id="wifi-url-display">http://...</div>
+            <div class="qr-btn-row">
+              <button type="button" class="btn btn-xs btn-primary" id="btn-copy-url">Copy URL</button>
+              <button type="button" class="btn btn-xs btn-secondary" id="btn-open-mobile">Open Mobile UI</button>
+            </div>
+            <label class="ip-select-label">
+              Active LAN IP:
+              <select id="lan-ip-select" class="select-sm"></select>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Today's Summary Card -->
+      <div class="panel-card summary-card">
+        <div class="panel-head">
+          <h2>Today's Print Summary (<span id="summary-date">-</span>)</h2>
+          <a href="/api/admin/reports/today/download" class="btn btn-xs btn-success">Download Today .xlsx</a>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-tile">
+            <span class="stat-label">Color Sheets</span>
+            <strong class="stat-val color-accent" id="sum-color-sheets">0</strong>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-label">B&amp;W Sheets</span>
+            <strong class="stat-val" id="sum-bw-sheets">0</strong>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-label">Today's Income</span>
+            <strong class="stat-val income-accent" id="sum-today-income">0 BDT</strong>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-label">Pending Queue</span>
+            <strong class="stat-val" id="sum-pending">0 jobs (0 BDT)</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Printers & Smart Routing Card -->
+      <div class="panel-card printers-card">
+        <div class="panel-head">
+          <h2>Active Printers</h2>
+          <button type="button" class="btn btn-xs btn-secondary" id="btn-manage-printers">Manage</button>
+        </div>
+        <div id="printers-list" class="printers-list">
+          <p class="muted">Detecting active printers...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Print Queue Table -->
+    <section class="panel-card queue-section">
+      <div class="queue-toolbar">
+        <div class="toolbar-left">
+          <h2>Print Queue</h2>
+          <div class="filter-tabs" role="tablist">
+            <button type="button" class="tab-btn active" data-filter="all">All Jobs</button>
+            <button type="button" class="tab-btn" data-filter="active">Active Queue</button>
+            <button type="button" class="tab-btn" data-filter="history">Completed / History</button>
+          </div>
+        </div>
+        <div class="toolbar-right">
+          <input type="search" id="queue-search" class="search-input" placeholder="Search token (#101) or filename...">
+        </div>
+      </div>
+
+      <div id="global-toast" class="toast" hidden></div>
+
+      <div class="table-wrap">
+        <table class="queue-table">
+          <thead>
+            <tr>
+              <th>Order</th>
+              <th>Token / Time</th>
+              <th>File</th>
+              <th>Pages</th>
+              <th>Sheets</th>
+              <th>Mode / Side / Copies</th>
+              <th>Amount</th>
+              <th>Printer</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="queue-tbody">
+            <tr><td colspan="10" class="empty-cell">Loading queue...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: Preview, Image Editor & Job Options -->
+  <div id="preview-modal" class="modal-backdrop" hidden>
+    <div class="modal-dialog modal-xl">
+      <div class="modal-header">
+        <div>
+          <h3 id="modal-job-title">Job #101</h3>
+          <p class="modal-sub" id="modal-job-sub">-</p>
+        </div>
+        <button type="button" class="modal-close" id="btn-close-preview">&times;</button>
+      </div>
+
+      <div class="modal-body preview-layout">
+        <!-- Left: File Preview / Image Editor -->
+        <div class="preview-stage">
+          <div id="preview-unavailable" class="preview-empty" hidden>
+            Uploaded file is no longer available on disk (auto-deleted or manually removed).
+          </div>
+
+          <!-- PDF Viewer & Page Selector -->
+          <div id="pdf-editor-area" hidden>
+            <div class="editor-toolbar">
+              <div class="toolbar-group">
+                <button type="button" class="btn btn-xs btn-secondary" id="btn-pdf-select-all">Select All</button>
+                <button type="button" class="btn btn-xs btn-secondary" id="btn-pdf-select-odd">Odd Only</button>
+                <button type="button" class="btn btn-xs btn-secondary" id="btn-pdf-select-even">Even Only</button>
+              </div>
+              <div class="toolbar-group" id="pdf-gallery-pager">
+                <button type="button" class="btn btn-xs btn-secondary" id="btn-pdf-prev-batch">&larr; Prev</button>
+                <span id="pdf-batch-label" class="muted">Pages 1-12</span>
+                <button type="button" class="btn btn-xs btn-secondary" id="btn-pdf-next-batch">Next &rarr;</button>
+              </div>
+            </div>
+            <div id="pdf-large-preview" class="pdf-large-preview" hidden>
+              <div class="pdf-large-head">
+                <span id="pdf-large-title">Page 1</span>
+                <button type="button" class="btn btn-xs btn-secondary" id="btn-close-large-pdf">Back to Grid</button>
+              </div>
+              <img id="pdf-large-img" src="" alt="PDF Page Zoom">
+            </div>
+            <div id="pdf-thumbs-grid" class="pdf-thumbs-grid"></div>
+          </div>
+
+          <!-- Image Preview & Built-in Editor -->
+          <div id="image-editor-area" hidden>
+            <div class="editor-toolbar">
+              <div class="toolbar-group">
+                <button type="button" class="btn btn-xs btn-secondary" id="btn-img-rot-left">&#8634; Rotate Left</button>
+                <button type="button" class="btn btn-xs btn-secondary" id="btn-img-rot-right">&#8635; Rotate Right</button>
+                <button type="button" class="btn btn-xs btn-secondary" id="btn-img-crop-toggle">Crop: Drag on Image</button>
+                <button type="button" class="btn btn-xs btn-secondary" id="btn-img-crop-clear">Clear Crop</button>
+              </div>
+              <div class="toolbar-group">
+                <button type="button" class="btn btn-xs btn-secondary" id="btn-img-reset">Reset Edits</button>
+                <button type="button" class="btn btn-xs btn-primary" id="btn-img-save">Save Image Edits</button>
+              </div>
+            </div>
+            <div class="sliders-bar">
+              <label>
+                Brightness: <strong id="val-brightness">100%</strong>
+                <input type="range" id="slider-brightness" min="40" max="200" value="100">
+              </label>
+              <label>
+                Contrast: <strong id="val-contrast">100%</strong>
+                <input type="range" id="slider-contrast" min="40" max="200" value="100">
+              </label>
+              <span id="crop-status-text" class="muted">No crop active</span>
+            </div>
+            <div class="canvas-wrap">
+              <canvas id="image-editor-canvas"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Print Options & Counter Approval -->
+        <aside class="preview-sidebar">
+          <h4>Print Settings &amp; Pricing</h4>
+
+          <div class="form-field">
+            <label for="edit-page-range">Page Range</label>
+            <input type="text" id="edit-page-range" placeholder="ALL or e.g. 1-5, 8">
+            <small id="edit-pages-hint" class="muted"></small>
+          </div>
+
+          <div class="form-field">
+            <label for="edit-color-mode">Color Mode</label>
+            <select id="edit-color-mode">
+              <option value="bw">Black &amp; White</option>
+              <option value="color">Color</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="edit-print-side">Print Side</label>
+            <select id="edit-print-side">
+              <option value="single">Single-Sided (এক পিঠ)</option>
+              <option value="double">Double-Sided (দুই পিঠ)</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="edit-copies">Copies</label>
+            <input type="number" id="edit-copies" min="1" max="500" value="1">
+          </div>
+
+          <div class="form-field">
+            <label for="edit-override-printer">Printer Routing</label>
+            <select id="edit-override-printer">
+              <option value="">Auto-Route (Smart)</option>
+            </select>
+          </div>
+
+          <div class="calc-box">
+            <div><span>Selected Pages:</span> <strong id="calc-pages">1</strong></div>
+            <div><span>Sheets / Copy:</span> <strong id="calc-sheets-copy">1</strong></div>
+            <div><span>Total Physical Sheets:</span> <strong id="calc-total-sheets">1</strong></div>
+            <div class="calc-total"><span>Total Bill:</span> <strong id="calc-total-bdt">0 BDT</strong></div>
+          </div>
+
+          <div id="modal-error" class="alert-error" hidden></div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn btn-secondary btn-block" id="btn-modal-save">Save Changes</button>
+            <button type="button" class="btn btn-success btn-block" id="btn-modal-approve">Approve &amp; Print</button>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Settings & Rates -->
+  <div id="settings-modal" class="modal-backdrop" hidden>
+    <div class="modal-dialog modal-md">
+      <div class="modal-header">
+        <h3>Shop Settings &amp; Rates</h3>
+        <button type="button" class="modal-close" id="btn-close-settings">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="set-shop-name">Shop Name</label>
+            <input type="text" id="set-shop-name">
+          </div>
+          <div class="form-field">
+            <label for="set-shop-logo">Shop Logo (optional)</label>
+            <div class="shop-logo-field">
+              <img id="set-shop-logo-preview" alt="Current shop logo" hidden>
+              <span id="set-shop-logo-empty" class="muted">Using default CC logo</span>
+              <input type="file" id="set-shop-logo" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp">
+              <button type="button" class="btn btn-xs btn-secondary" id="btn-remove-shop-logo">Remove Logo</button>
+            </div>
+            <small class="muted">PNG, JPG, or WEBP · Maximum 5 MB</small>
+          </div>
+          <section class="form-field settings-printers-field">
+            <div class="panel-head">
+              <h4>Manage Printers</h4>
+              <button type="button" class="btn btn-xs btn-secondary" id="btn-refresh-printers">Detect Printers</button>
+            </div>
+            <p class="muted settings-hint">Only assigned, online, enabled and unpaused printers appear on the dashboard. Manage all detected printers here.</p>
+            <div id="settings-printers-list" class="printers-list">
+              <p class="muted">Detecting Windows printers...</p>
+            </div>
+          </section>
+          <div class="form-field">
+            <label for="set-photo-directory">Photo Request Folder</label>
+            <input type="text" id="set-photo-directory" readonly>
+            <small class="muted">Original passport, stamp and other picture requests are saved here for manual preparation.</small>
+          </div>
+          <div class="form-field">
+            <label for="set-bw-rate">Black &amp; White Rate (BDT / sheet)</label>
+            <input type="number" step="0.5" min="0" id="set-bw-rate">
+          </div>
+          <div class="form-field">
+            <label for="set-color-rate">Color Rate (BDT / sheet)</label>
+            <input type="number" step="0.5" min="0" id="set-color-rate">
+          </div>
+          <div class="form-field">
+            <label for="set-cooldown">Customer Cooldown (seconds)</label>
+            <input type="number" min="0" max="3600" id="set-cooldown">
+          </div>
+          <div class="form-field">
+            <label for="set-upload-directory">Customer Upload Folder</label>
+            <div class="upload-directory-control">
+              <input type="text" id="set-upload-directory" readonly>
+              <button type="button" class="btn btn-xs btn-secondary" id="btn-browse-upload-directory">Browse</button>
+            </div>
+            <small class="muted">New print requests only; existing jobs keep their files where they are. Browse opens a folder picker on the shop PC.</small>
+          </div>
+          <div class="form-field">
+            <label for="set-autodelete">Delete Files After (minutes)</label>
+            <input type="number" min="1" max="1440" id="set-autodelete">
+          </div>
+          <div class="form-field">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="set-auto-delete-enabled">
+              Automatically delete uploaded job files
+            </label>
+            <small class="muted">When off, files stay until the admin deletes the job. Unsubmitted uploads still expire after 30 minutes.</small>
+          </div>
+          <div class="form-field">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="set-start-with-windows">
+              Start Auto Print when I sign in to Windows
+            </label>
+          </div>
+          <div class="form-field">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="set-allow-remote">
+              Allow Remote Admin Panel Access via PIN
+            </label>
+          </div>
+          <div class="form-field">
+            <label for="set-admin-pin">Remote Admin PIN (optional, leave blank to keep existing)</label>
+            <input type="password" id="set-admin-pin" placeholder="Set PIN for non-PC access">
+          </div>
+        </div>
+        <div class="modal-footer-row">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-settings">Cancel</button>
+          <button type="button" class="btn btn-primary" id="btn-save-settings">Save Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Active Cooldowns -->
+  <div id="cooldowns-modal" class="modal-backdrop" hidden>
+    <div class="modal-dialog modal-md">
+      <div class="modal-header">
+        <h3>Active Customer Cooldowns</h3>
+        <button type="button" class="modal-close" id="btn-close-cooldowns">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="cooldown-head-row">
+          <p class="muted">Users waiting in the 3-minute rate limit window.</p>
+          <button type="button" class="btn btn-xs btn-danger" id="btn-reset-all-cooldowns">Reset All</button>
+        </div>
+        <div id="cooldowns-list" class="cooldowns-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Daily Excel Reports -->
+  <div id="reports-modal" class="modal-backdrop" hidden>
+    <div class="modal-dialog modal-md">
+      <div class="modal-header">
+        <h3>Daily Persistent Excel Logs (.xlsx)</h3>
+        <button type="button" class="modal-close" id="btn-close-reports">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted">Stored permanently in the <code>reports/</code> folder. Never deleted during 1-hour file cleanup.</p>
+        <div id="reports-list" class="reports-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+</body>
+</html>
