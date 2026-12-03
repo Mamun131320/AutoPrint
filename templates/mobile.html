@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1e3a8a">
+  <title>Auto Print — {{ shop_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-row">
+        {% if shop_logo_url %}
+        <img class="brand-mark" src="{{ shop_logo_url }}" alt="{{ shop_name }} logo">
+        {% else %}
+        <span class="brand-mark" aria-hidden="true">CC</span>
+        {% endif %}
+        <div>
+          <h1 class="brand-title">{{ shop_name }}</h1>
+          <p class="brand-sub">Wi-Fi Print Service</p>
+        </div>
+      </div>
+      <div class="rate-pill" id="rate-pill">
+        B&amp;W {{ bw_rate|int if bw_rate == bw_rate|int else bw_rate }}৳ · Color {{ color_rate|int if color_rate == color_rate|int else color_rate }}৳
+      </div>
+    </header>
+
+    <div id="global-cooldown-banner" class="cooldown-banner" hidden>
+      <strong>Cooldown Active:</strong> Please wait <span id="global-cooldown-timer">03:00</span> before sending another print request.
+    </div>
+
+    <!-- Wizard Container -->
+    <main id="wizard-container" class="card" hidden>
+      <div class="step-header">
+        <span class="step-label" id="step-label">Step 1 of 6</span>
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-fill" id="progress-fill" style="width: 16.6%;"></div>
+        </div>
+      </div>
+
+      <!-- STEP 1: Upload File -->
+      <section id="step-1" class="step-pane">
+        <h2 class="step-title">What are you sending?</h2>
+        <p class="step-desc">Choose a document or a picture request. Excel files are not supported.</p>
+
+        <div class="choice-stack upload-kind-options" role="group" aria-label="Upload type">
+          <button type="button" class="choice-btn selected" id="choice-upload-document">
+            <span class="choice-title">Document</span>
+            <span class="choice-sub">Word or PDF files</span>
+          </button>
+          <button type="button" class="choice-btn" id="choice-upload-photo">
+            <span class="choice-title">Picture</span>
+            <span class="choice-sub">Passport, stamp, or ask admin</span>
+          </button>
+        </div>
+
+        <div id="photo-kind-options" class="choice-stack" hidden role="group" aria-label="Picture request type">
+          <button type="button" class="choice-btn selected" data-photo-kind="passport">
+            <span class="choice-title">Passport Size</span>
+            <span class="choice-sub">Admin will prepare the print layout</span>
+          </button>
+          <button type="button" class="choice-btn" data-photo-kind="stamp">
+            <span class="choice-title">Stamp Size</span>
+            <span class="choice-sub">Admin will prepare the print layout</span>
+          </button>
+          <button type="button" class="choice-btn" data-photo-kind="ask_admin">
+            <span class="choice-title">Other / Tell the Admin</span>
+            <span class="choice-sub">Explain the requested size at the counter</span>
+          </button>
+        </div>
+
+        <label for="file-input" class="upload-box" id="upload-box">
+          <input
+            type="file"
+            id="file-input"
+            accept=".doc,.docx,.pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf"
+            multiple
+            hidden
+          >
+          <span class="upload-icon" id="upload-icon" aria-hidden="true">&#128196;</span>
+          <span class="upload-main" id="upload-main-text">Tap to Choose Document</span>
+          <span class="upload-hint" id="upload-hint">DOC, DOCX, PDF · Select multiple files for one job</span>
+        </label>
+
+        <div id="upload-progress-wrap" class="upload-progress-wrap" hidden>
+          <div class="upload-progress-bar">
+            <div class="upload-progress-fill" id="upload-progress-fill"></div>
+          </div>
+          <p class="upload-progress-text" id="upload-progress-text">Uploading... 0%</p>
+        </div>
+
+        <div id="upload-file-info" class="info-box" hidden>
+          <div class="info-line">
+            <span class="info-k">File:</span>
+            <strong class="info-v" id="info-filename">-</strong>
+          </div>
+          <div class="info-line">
+            <span class="info-k">Size:</span>
+            <span class="info-v" id="info-filesize">-</span>
+          </div>
+          <div class="info-line">
+            <span class="info-k" id="info-pages-label">Detected Pages:</span>
+            <strong class="info-v badge-blue" id="info-total-pages">1</strong>
+          </div>
+        </div>
+
+        <p id="step1-error" class="error-msg" hidden></p>
+
+        <div class="nav-row single-right">
+          <button type="button" class="btn btn-primary" id="btn-step1-next" disabled>Next &rarr;</button>
+        </div>
+      </section>
+
+      <!-- STEP 2: Page Range (Optional) -->
+      <section id="step-2" class="step-pane" hidden>
+        <h2 class="step-title">Select Pages (Optional)</h2>
+        <p class="step-desc">
+          Total pages detected: <strong id="step2-total-pages">1</strong>.
+          Enter pages like <code>1-5</code> or <code>1,3,5</code>, or click <strong>Skip</strong> for all pages.
+        </p>
+
+        <div class="field-group">
+          <label for="page-range-input" class="field-label">Page Range</label>
+          <input
+            type="text"
+            id="page-range-input"
+            class="text-input"
+            placeholder="e.g. 1-5 or 1,3,5"
+            autocomplete="off"
+          >
+          <p class="field-hint" id="page-range-preview">All pages will be selected if skipped.</p>
+        </div>
+
+        <p id="step2-error" class="error-msg" hidden></p>
+
+        <div class="nav-row three-col">
+          <button type="button" class="btn btn-secondary" id="btn-step2-back">&larr; Back</button>
+          <button type="button" class="btn btn-ghost" id="btn-step2-skip">Skip</button>
+          <button type="button" class="btn btn-primary" id="btn-step2-next">Next &rarr;</button>
+        </div>
+      </section>
+
+      <!-- STEP 3: Color Mode -->
+      <section id="step-3" class="step-pane" hidden>
+        <h2 class="step-title">Choose Color Mode</h2>
+        <p class="step-desc">Select how you want your document printed.</p>
+
+        <div class="choice-stack">
+          <button type="button" class="choice-btn" data-color="bw" id="choice-bw">
+            <span class="choice-title">Black &amp; White</span>
+            <span class="choice-sub" id="bw-rate-sub">2 BDT per paper sheet</span>
+          </button>
+
+          <button type="button" class="choice-btn" data-color="color" id="choice-color">
+            <span class="choice-title">Color</span>
+            <span class="choice-sub" id="color-rate-sub">5 BDT per paper sheet</span>
+          </button>
+        </div>
+
+        <div class="nav-row">
+          <button type="button" class="btn btn-secondary" id="btn-step3-back">&larr; Back</button>
+          <button type="button" class="btn btn-primary" id="btn-step3-next">Next &rarr;</button>
+        </div>
+      </section>
+
+      <!-- STEP 4: Print Side -->
+      <section id="step-4" class="step-pane" hidden>
+        <h2 class="step-title">Choose Print Side</h2>
+        <p class="step-desc">Single-sided or double-sided paper printing.</p>
+
+        <div class="choice-stack">
+          <button type="button" class="choice-btn" data-side="single" id="choice-single">
+            <span class="choice-title">Single-Sided (এক পিঠ)</span>
+            <span class="choice-sub" id="single-sheets-sub">1 page per paper sheet</span>
+          </button>
+
+          <button type="button" class="choice-btn" data-side="double" id="choice-double">
+            <span class="choice-title">Double-Sided (দুই পিঠ)</span>
+            <span class="choice-sub" id="double-sheets-sub">2 pages per paper sheet (saves cost)</span>
+          </button>
+        </div>
+
+        <div class="nav-row">
+          <button type="button" class="btn btn-secondary" id="btn-step4-back">&larr; Back</button>
+          <button type="button" class="btn btn-primary" id="btn-step4-next">Next &rarr;</button>
+        </div>
+      </section>
+
+      <!-- STEP 5: Number of Copies -->
+      <section id="step-5" class="step-pane" hidden>
+        <h2 class="step-title" id="step5-title">Number of Copies</h2>
+        <p class="step-desc" id="step5-desc">How many copies do you need?</p>
+
+        <div id="document-copy-options">
+          <div class="stepper-box">
+            <button type="button" class="stepper-btn" id="btn-copies-minus" aria-label="Decrease copies">&minus;</button>
+            <input
+              type="number"
+              id="copies-input"
+              class="copies-input"
+              value="1"
+              min="1"
+              max="500"
+              inputmode="numeric"
+            >
+            <button type="button" class="stepper-btn" id="btn-copies-plus" aria-label="Increase copies">+</button>
+          </div>
+          <p class="copies-note" id="copies-sheets-note">1 copy = 1 paper sheet</p>
+        </div>
+
+        <div id="photo-copy-options" class="choice-stack" hidden role="group" aria-label="Choose photo copies and price">
+          <button type="button" class="choice-btn" data-photo-copies="2">
+            <span class="choice-title">2 Copies</span>
+            <span class="choice-sub">30 BDT total</span>
+          </button>
+          <button type="button" class="choice-btn" data-photo-copies="4">
+            <span class="choice-title">4 Copies</span>
+            <span class="choice-sub">40 BDT total</span>
+          </button>
+          <p class="copies-note" id="photo-copies-note" aria-live="polite"></p>
+        </div>
+
+        <div class="nav-row">
+          <button type="button" class="btn btn-secondary" id="btn-step5-back">&larr; Back</button>
+          <button type="button" class="btn btn-primary" id="btn-step5-next">Next &rarr;</button>
+        </div>
+      </section>
+
+      <!-- STEP 6: Summary & Submit -->
+      <section id="step-6" class="step-pane" hidden>
+        <h2 class="step-title">Review &amp; Submit</h2>
+        <p class="step-desc">Check your print details before sending to the shop counter.</p>
+
+        <div id="document-summary" class="summary-table">
+          <div class="sum-row">
+            <span>File Name</span>
+            <strong id="sum-filename">-</strong>
+          </div>
+          <div class="sum-row">
+            <span>Selected Pages</span>
+            <strong id="sum-pages">-</strong>
+          </div>
+          <div class="sum-row">
+            <span>Paper Sheets Needed</span>
+            <strong id="sum-sheets">-</strong>
+          </div>
+          <div class="sum-row">
+            <span>Color Mode</span>
+            <strong id="sum-color">-</strong>
+          </div>
+          <div class="sum-row">
+            <span>Print Side</span>
+            <strong id="sum-side">-</strong>
+          </div>
+          <div class="sum-row">
+            <span>Copies</span>
+            <strong id="sum-copies">-</strong>
+          </div>
+          <div class="sum-row total-row">
+            <span>Estimated Total Bill</span>
+            <strong id="sum-total">0 BDT</strong>
+          </div>
+        </div>
+
+        <div id="photo-summary" class="summary-table" hidden>
+          <div class="sum-row">
+            <span>Request Type</span>
+            <strong id="sum-photo-kind">-</strong>
+          </div>
+          <div class="sum-row">
+            <span>Picture File</span>
+            <strong id="sum-photo-filename">-</strong>
+          </div>
+          <div class="sum-row">
+            <span>Copies</span>
+            <strong id="sum-photo-copies">-</strong>
+          </div>
+          <div class="sum-row total-row">
+            <span>Total Price</span>
+            <strong id="sum-photo-total">-</strong>
+          </div>
+          <p class="field-hint">The original picture will be saved for the admin, who will prepare and print it manually.</p>
+        </div>
+
+        <div class="notice-box" id="document-submit-notice">
+          Please pay at the counter. Printing starts only after shop admin approval.
+        </div>
+        <div class="notice-box" id="photo-submit-notice" hidden>
+          Please show your token at the counter. Your selected copies and price are shown above.
+        </div>
+
+        <div id="submit-cooldown-box" class="cooldown-box" hidden>
+          <div class="cooldown-box-title">Please Wait (3-Minute Limit)</div>
+          <div class="cooldown-clock" id="submit-cooldown-timer">03:00</div>
+          <p class="cooldown-box-sub">You can send your next print request when the timer reaches 00:00.</p>
+        </div>
+
+        <p id="step6-error" class="error-msg" hidden></p>
+
+        <div class="nav-row">
+          <button type="button" class="btn btn-secondary" id="btn-step6-back">&larr; Back</button>
+          <button type="button" class="btn btn-submit" id="btn-submit-job">Send Print Request</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Live Status Screen -->
+    <section id="status-container" class="card" hidden>
+      <div class="token-hero">
+        <span class="token-caption">Your Token ID</span>
+        <div class="token-number" id="status-token">#101</div>
+        <div class="status-badge" id="status-badge">Waiting for Approval</div>
+        <p class="status-help" id="status-help">
+          Please show this Token ID at the counter to pay and start printing.
+        </p>
+      </div>
+
+      <div class="summary-table">
+        <div class="sum-row">
+          <span>File</span>
+          <strong id="st-filename">-</strong>
+        </div>
+        <div class="sum-row" id="st-photo-request-row" hidden>
+          <span>Picture Request</span>
+          <strong id="st-photo-request">-</strong>
+        </div>
+        <div class="sum-row" id="st-photo-copies-row" hidden>
+          <span>Photo Copies</span>
+          <strong id="st-photo-copies">-</strong>
+        </div>
+        <div class="sum-row">
+          <span>Pages</span>
+          <strong id="st-pages">-</strong>
+        </div>
+        <div class="sum-row">
+          <span>Color / Side</span>
+          <strong id="st-mode-side">-</strong>
+        </div>
+        <div class="sum-row" id="st-copies-row">
+          <span>Copies &amp; Sheets</span>
+          <strong id="st-copies-sheets">-</strong>
+        </div>
+        <div class="sum-row" id="st-printer-row" hidden>
+          <span>Printer</span>
+          <strong id="st-printer">-</strong>
+        </div>
+        <div class="sum-row total-row">
+          <span>Total Amount</span>
+          <strong id="st-total">0 BDT</strong>
+        </div>
+      </div>
+
+      <p class="status-note" id="st-note" hidden></p>
+      <p class="auto-delete-note" id="st-file-note">
+        Uploaded files are automatically deleted after 1 hour for privacy.
+      </p>
+
+      <div class="nav-row">
+        <button type="button" class="btn btn-secondary" id="btn-refresh-status">Refresh Status</button>
+        <button type="button" class="btn btn-primary" id="btn-new-request">Send Another File</button>
+      </div>
+    </section>
+
+    <div id="resume-ticket-bar" class="resume-bar" hidden>
+      <span>Have an active ticket?</span>
+      <button type="button" class="btn-link" id="btn-view-last-ticket">View Token <strong id="last-ticket-label">#101</strong></button>
+    </div>
+  </div>
+
+  <script>
+    window.CITY_COMPUTER_BOOT = {
+      shopName: {{ shop_name|tojson }},
+      colorRate: {{ color_rate|tojson }},
+      bwRate: {{ bw_rate|tojson }},
+      cooldownSeconds: {{ cooldown_seconds|tojson }},
+      initialTicketUuid: {{ initial_ticket_uuid|tojson }}
+    };
+  </script>
+  <script src="{{ url_for('static', filename='js/mobile.js') }}"></script>
+</body>
+</html>
