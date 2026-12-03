@@ -1,6 +1,6 @@
 #define AppName "Auto Print"
-#define AppVersion "1.3.0"
-#define AppBuildDir "dist\AutoPrint-2026-12-03\AutoPrint"
+#define AppVersion "1.2.0"
+#define AppBuildDir "dist\AutoPrint"
 
 [Setup]
 AppId={{8D6B4F2C-19E1-4F3A-9C3E-71A9D3F54101}
@@ -20,7 +20,7 @@ RestartApplications=no
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
-VersionInfoVersion=1.3.0
+VersionInfoVersion=1.2.0.0
 VersionInfoProductName={#AppName}
 VersionInfoProductVersion={#AppVersion}
 VersionInfoDescription={#AppName} Setup
