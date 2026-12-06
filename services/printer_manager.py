@@ -355,6 +355,25 @@ def _draw_pil_image_to_page(hdc: Any, raw_hdc: int, pil_img: Any, color_mode: st
         hdc.EndPage()
 
 
+def _create_printer_dc(printer_name: str, devmode: Any) -> int:
+    """Create a printer DC and apply its configured DEVMODE."""
+    raw_hdc = win32gui.CreateDC("WINSPOOL", printer_name, None)
+    if not raw_hdc:
+        raise RuntimeError(f"Failed to create Windows print device context for '{printer_name}'.")
+
+    try:
+        configured_hdc = win32gui.ResetDC(raw_hdc, devmode)
+        if not configured_hdc:
+            raise RuntimeError(f"Failed to apply print settings for '{printer_name}'.")
+        return configured_hdc
+    except Exception:
+        try:
+            win32gui.DeleteDC(raw_hdc)
+        except Exception:
+            pass
+        raise
+
+
 def _detect_preferred_orientation(job: dict[str, Any], source_path: Path) -> int:
     """Determine whether the job is predominantly landscape or portrait."""
     if not WIN32_AVAILABLE:
@@ -437,9 +456,7 @@ def _execute_windows_print(job: dict[str, Any], printer_name: str) -> int | None
     finally:
         win32print.ClosePrinter(h_printer)
 
-    raw_hdc = win32gui.CreateDC("WINSPOOL", printer_name, devmode)
-    if not raw_hdc:
-        raise RuntimeError(f"Failed to create Windows print device context for '{printer_name}'.")
+    raw_hdc = _create_printer_dc(printer_name, devmode)
 
     hdc = win32ui.CreateDCFromHandle(raw_hdc)
     win_job_id: int | None = None
