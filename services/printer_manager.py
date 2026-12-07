@@ -374,6 +374,22 @@ def _create_printer_dc(printer_name: str, devmode: Any) -> int:
         raise
 
 
+def _show_printer_properties(printer_name: str, h_printer: Any, devmode: Any) -> None:
+    """Let the admin confirm driver options before the accepted job is sent."""
+    result = win32print.DocumentProperties(
+        0,
+        h_printer,
+        printer_name,
+        devmode,
+        devmode,
+        win32con.DM_IN_BUFFER | win32con.DM_OUT_BUFFER | win32con.DM_IN_PROMPT,
+    )
+    if result != win32con.IDOK:
+        raise RuntimeError(
+            f"Printer properties were cancelled for '{printer_name}'; the job was not printed."
+        )
+
+
 def _detect_preferred_orientation(job: dict[str, Any], source_path: Path) -> int:
     """Determine whether the job is predominantly landscape or portrait."""
     if not WIN32_AVAILABLE:
@@ -445,14 +461,7 @@ def _execute_windows_print(job: dict[str, Any], printer_name: str) -> int | None
         )
         devmode.Orientation = _detect_preferred_orientation(job, source_path)
 
-        win32print.DocumentProperties(
-            0,
-            h_printer,
-            printer_name,
-            devmode,
-            devmode,
-            win32con.DM_IN_BUFFER | win32con.DM_OUT_BUFFER,
-        )
+        _show_printer_properties(printer_name, h_printer, devmode)
     finally:
         win32print.ClosePrinter(h_printer)
 

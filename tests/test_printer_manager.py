@@ -37,6 +37,24 @@ class PrinterDeviceContextTests(unittest.TestCase):
 
         win32gui.DeleteDC.assert_called_once_with(123)
 
+    def test_printer_properties_prompt_rejects_cancelled_dialog(self):
+        win32print = SimpleNamespace(DocumentProperties=Mock(return_value=2))
+        win32con = SimpleNamespace(
+            DM_IN_BUFFER=8,
+            DM_OUT_BUFFER=16,
+            DM_IN_PROMPT=4,
+            IDOK=1,
+        )
+
+        with (
+            patch.object(printer_manager, "win32print", win32print, create=True),
+            patch.object(printer_manager, "win32con", win32con, create=True),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "the job was not printed"):
+                printer_manager._show_printer_properties("Test printer", 123, object())
+
+        self.assertEqual(win32print.DocumentProperties.call_args.args[-1], 28)
+
     def test_execute_windows_print_resets_printer_dc_with_duplex_devmode(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             source_path = Path(temp_dir) / "job.pdf"
@@ -51,7 +69,7 @@ class PrinterDeviceContextTests(unittest.TestCase):
                 OpenPrinter=Mock(return_value=1),
                 GetPrinter=Mock(return_value={"pPortName": "PORT", "pDevMode": devmode}),
                 ClosePrinter=Mock(),
-                DocumentProperties=Mock(),
+                DocumentProperties=Mock(return_value=1),
                 DeviceCapabilities=Mock(return_value=1),
             )
             win32con = SimpleNamespace(
@@ -67,6 +85,8 @@ class PrinterDeviceContextTests(unittest.TestCase):
                 DMORIENT_PORTRAIT=1,
                 DM_IN_BUFFER=8,
                 DM_OUT_BUFFER=16,
+                DM_IN_PROMPT=4,
+                IDOK=1,
                 LOGPIXELSX=88,
             )
             hdc = Mock()
@@ -108,6 +128,14 @@ class PrinterDeviceContextTests(unittest.TestCase):
 
         self.assertEqual(job_id, 99)
         self.assertEqual(devmode.Duplex, win32con.DMDUP_VERTICAL)
+        win32print.DocumentProperties.assert_called_once_with(
+            0,
+            1,
+            "Test printer",
+            devmode,
+            devmode,
+            win32con.DM_IN_BUFFER | win32con.DM_OUT_BUFFER | win32con.DM_IN_PROMPT,
+        )
         win32gui.CreateDC.assert_called_once_with("WINSPOOL", "Test printer", None)
         win32gui.ResetDC.assert_called_once_with(123, devmode)
 

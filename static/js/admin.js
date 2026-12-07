@@ -787,7 +787,7 @@
         btn.disabled = true;
         apiPost("/api/admin/jobs/" + id + "/approve", {})
           .then(function (d) {
-            showToast("Approved #" + d.job.token_number + " -> routed to " + d.job.assigned_printer);
+            showToast("Approved #" + d.job.token_number + " -> " + d.job.assigned_printer + "; confirm printer properties to print.");
             fetchDashboard();
           })
           .catch(function (e) { showToast(e.message, true); fetchDashboard(); });
@@ -1060,7 +1060,7 @@
           return apiPost("/api/admin/jobs/" + state.editingJob.id + "/approve", payload);
         })
         .then(function (d) {
-          showToast("Approved #" + d.job.token_number + " -> printing on " + d.job.assigned_printer);
+          showToast("Approved #" + d.job.token_number + " -> " + d.job.assigned_printer + "; confirm printer properties to print.");
           $("preview-modal").hidden = true;
           fetchDashboard();
         })

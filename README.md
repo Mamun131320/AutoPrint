@@ -99,7 +99,7 @@ Double-click **`start_city_computer.bat`**. The server runs in the background wi
 4. **How B&W Smart Routing works:**
    - Every B&W print job checks all active (non-paused, non-disabled, online) B&W printers and automatically routes to the **Least Busy** printer (fewest active/queued print jobs in Windows Spooler).
    - If you click **Pause** or **Disable** on one B&W printer (or it goes offline/out of paper), jobs automatically route to the remaining active B&W printer.
-5. Double-sided jobs use the printer driver's long-edge duplex setting. Duplex capability must be enabled in the installed Windows printer driver.
+5. After **Approve & Print**, the app automatically selects the target printer and opens that printer's Windows driver settings before sending the job. Confirm or adjust duplex and other driver options, then choose **OK** to print. Cancelling the dialog leaves the job paused without printing. Duplex capability must be enabled in the installed Windows printer driver.
 
 ---
 
